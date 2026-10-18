@@ -9,16 +9,30 @@ from services.ocr_service import OCRService
 
 class PDFService:
     @staticmethod
-    def compare_text(pypdf_text, pdfplumber_text, OCR_text):
-        text_list = [" ".join(pypdf_text.lower().split()),
-                     " ".join(pdfplumber_text.lower().split()), " ".join(OCR_text.lower().split())]
+    def compare_text(pypdf_text: str, pdfplumber_text: str, OCR_text: str = None) -> dict:
         txt_key_list = ["pypdf", "pdfplumber", "OCR"]
-        res = dict.fromkeys(txt_key_list, 0)
-        for l in txt_key_list:
-            res[l] = dict.fromkeys(txt_key_list, 0)
-        for i, col in enumerate(txt_key_list):
-            for j, row in enumerate(txt_key_list):
-                res[row][col] = text_list[i] == text_list[j]
+        if OCR_text is None:
+            text_list = [" ".join(pypdf_text.lower().split()),
+                        " ".join(pdfplumber_text.lower().split())]
+            res = dict.fromkeys(txt_key_list[:2], 0)
+            for l in txt_key_list[:2]:
+                res[l] = dict.fromkeys(txt_key_list[:2], 0)
+            for i, col in enumerate(txt_key_list[:2]):
+                for j, row in enumerate(txt_key_list[:2]):
+                    res[row][col] = text_list[i] == text_list[j]
+        else:
+            text_list = [" ".join(pypdf_text.lower().split()),
+                    " ".join(pdfplumber_text.lower().split()), 
+                    " ".join(OCR_text.lower().split())]
+            txt_key_list = ["pypdf", "pdfplumber", "OCR"]
+            res = dict.fromkeys(txt_key_list, 0)
+            for l in txt_key_list:
+                res[l] = dict.fromkeys(txt_key_list, 0)
+            for i, col in enumerate(txt_key_list):
+                for j, row in enumerate(txt_key_list):
+                    res[row][col] = text_list[i] == text_list[j]
+        
+
         return res
                 
 
