@@ -257,7 +257,6 @@ class PDFService:
 
         candidates = [pypdf_page]
 
-        
         # 1. Try pdfplumber if pypdf is questionable
         
         if pypdf_page["quality_score"] < 0.75:
@@ -283,9 +282,20 @@ class PDFService:
 
             candidates.append(alternative_page)
 
+        # for candidate in candidates:
+        #     if candidate.get("extractor") == "pypdf":
+        #         pypdf_text = candidate["text"]
+        #     else:
+        #         pdfplumber_text = candidate["text"]
         
+        # text_comparison = PDFService.compare_text(pypdf_text, pdfplumber_text)
         # 2. Check best result so far
-        
+        # for candidate in candidates:
+        #     if candidate.get("extractor") == "pypdf":
+        #         candidate["comparison_matrix"] = text_comparison["pypdf"]
+        #     else:
+        #         candidate["comparison_matrix"] = text_comparison["pdfplumber"]
+
         best_page = max(
             candidates,
             key=lambda page: page["quality_score"]
@@ -319,9 +329,27 @@ class PDFService:
 
         
         # 4. Record scores from every candidate
-        
-        candidate_scores = {}
+        for candidate in candidates:
+            if candidate.get("extractor") == "pypdf":
+                pypdf_text = candidate["text"]
+            elif candidate.get("extractor") == "pdfplumber":
+                pdfplumber_text = candidate["text"]
+            elif candidate.get("extractor") == "OCR":
+                OCR_text = candidate["text"]
+        if len(candidates) == 3:
+            text_comparison = PDFService.compare_text(pypdf_text, pdfplumber_text, OCR_text)
+        else:
+            text_comparison = PDFService.compare_text(pypdf_text, pdfplumber_text)
+        for candidate in candidates:
+            if candidate.get("extractor") == "pypdf":
+                candidate["comparison_matrix"] = text_comparison["pypdf"]
+            elif candidate.get("extractor") == "pdfplumber":
+                candidate["comparison_matrix"] = text_comparison["pdfplumber"]
+            elif candidate.get("extractor") == "OCR":
+                candidate["comparison_matrix"] = text_comparison["OCR"]
 
+        candidate_scores = {}
+        
         for candidate in candidates:
             candidate_scores[
                 candidate["extractor"]
