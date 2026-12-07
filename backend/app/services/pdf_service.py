@@ -323,7 +323,7 @@ class PDFService:
                 ocr_page
             )
 
-            ocr_page["extractor"] = "ocr"
+            ocr_page["extractor"] = "ORC"
 
             candidates.append(ocr_page)
 
