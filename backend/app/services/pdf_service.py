@@ -9,31 +9,22 @@ from services.ocr_service import OCRService
 
 class PDFService:
     @staticmethod
-    def compare_text(pypdf_text: str, pdfplumber_text: str, OCR_text: str = None) -> dict:
-        txt_key_list = ["pypdf", "pdfplumber", "OCR"]
-        if OCR_text is None:
-            text_list = [" ".join(pypdf_text.lower().split()),
-                        " ".join(pdfplumber_text.lower().split())]
-            res = dict.fromkeys(txt_key_list[:2], 0)
-            for l in txt_key_list[:2]:
-                res[l] = dict.fromkeys(txt_key_list[:2], 0)
-            for i, col in enumerate(txt_key_list[:2]):
-                for j, row in enumerate(txt_key_list[:2]):
-                    res[row][col] = text_list[i] == text_list[j]
-        else:
-            text_list = [" ".join(pypdf_text.lower().split()),
-                    " ".join(pdfplumber_text.lower().split()), 
-                    " ".join(OCR_text.lower().split())]
-            txt_key_list = ["pypdf", "pdfplumber", "OCR"]
-            res = dict.fromkeys(txt_key_list, 0)
-            for l in txt_key_list:
-                res[l] = dict.fromkeys(txt_key_list, 0)
-            for i, col in enumerate(txt_key_list):
-                for j, row in enumerate(txt_key_list):
-                    res[row][col] = text_list[i] == text_list[j]
-        
+    def compare_text(comparison_inputs: dict[str, str]) -> dict[str, dict[str, bool]]:
+        normalized = {
+            extractor: " ".join(text.lower().split())
+            for extractor, text in comparison_inputs.items()
+        }
 
-        return res
+        extractors = list(normalized.keys())
+
+        return {
+            row: {
+                col: normalized[row] == normalized[col]
+                for col in extractors
+            }
+            for row in extractors
+        }
+
                 
 
 
@@ -53,9 +44,7 @@ class PDFService:
                 "page_number": page_number,
                 "text": text,
                 "character_count": len(text),
-                "word_count": len(
-                    re.findall(r"\b[\w'-]+\b", text)
-                ),
+                "word_count": len(text.split()),
                 "image_count": image_count,
                 "has_images": image_count > 0,
             })
@@ -248,7 +237,6 @@ class PDFService:
             analyzed_pages.append(best_page)
         return analyzed_pages
 
-    
     @staticmethod
     def choose_best_extraction(
         pypdf_page: dict,
@@ -258,9 +246,7 @@ class PDFService:
         candidates = [pypdf_page]
 
         # 1. Try pdfplumber if pypdf is questionable
-        
         if pypdf_page["quality_score"] < 0.75:
-
             alternative_text = PDFPlumberService.extract_page(
                 pdf_path,
                 pypdf_page["page_number"]
@@ -278,34 +264,16 @@ class PDFService:
                 alternative_page
             )
 
-            alternative_page["extractor"] = "pdfplumber"
-
             candidates.append(alternative_page)
 
-        # for candidate in candidates:
-        #     if candidate.get("extractor") == "pypdf":
-        #         pypdf_text = candidate["text"]
-        #     else:
-        #         pdfplumber_text = candidate["text"]
-        
-        # text_comparison = PDFService.compare_text(pypdf_text, pdfplumber_text)
         # 2. Check best result so far
-        # for candidate in candidates:
-        #     if candidate.get("extractor") == "pypdf":
-        #         candidate["comparison_matrix"] = text_comparison["pypdf"]
-        #     else:
-        #         candidate["comparison_matrix"] = text_comparison["pdfplumber"]
-
         best_page = max(
             candidates,
             key=lambda page: page["quality_score"]
         )
 
-        
         # 3. Try OCR if still questionable
-        
         if best_page["quality_score"] < 0.75:
-
             ocr_text = OCRService.extract_page(
                 pdf_path,
                 pypdf_page["page_number"]
@@ -323,48 +291,31 @@ class PDFService:
                 ocr_page
             )
 
-            ocr_page["extractor"] = "ORC"
-
             candidates.append(ocr_page)
 
-        
-        # 4. Record scores from every candidate
-        for candidate in candidates:
-            if candidate.get("extractor") == "pypdf":
-                pypdf_text = candidate["text"]
-            elif candidate.get("extractor") == "pdfplumber":
-                pdfplumber_text = candidate["text"]
-            elif candidate.get("extractor") == "OCR":
-                OCR_text = candidate["text"]
-        if len(candidates) == 3:
-            text_comparison = PDFService.compare_text(pypdf_text, pdfplumber_text, OCR_text)
-        else:
-            text_comparison = PDFService.compare_text(pypdf_text, pdfplumber_text)
-        for candidate in candidates:
-            if candidate.get("extractor") == "pypdf":
-                candidate["comparison_matrix"] = text_comparison["pypdf"]
-            elif candidate.get("extractor") == "pdfplumber":
-                candidate["comparison_matrix"] = text_comparison["pdfplumber"]
-            elif candidate.get("extractor") == "OCR":
-                candidate["comparison_matrix"] = text_comparison["OCR"]
-
+        # 4. Collect comparison inputs and scores from every candidate
+        comparison_inputs = {}
         candidate_scores = {}
-        
-        for candidate in candidates:
-            candidate_scores[
-                candidate["extractor"]
-            ] = candidate["quality_score"]
 
-        
+        for candidate in candidates:
+            extractor = candidate["extractor"]
+            comparison_inputs[extractor] = candidate["text"]
+            candidate_scores[extractor] = candidate["quality_score"]
+        if len(candidates) > 1:
+            text_comparison = PDFService.compare_text(comparison_inputs)
+        else:
+            text_comparison = {
+                extractor: {extractor: True}
+                for extractor in comparison_inputs.keys()
+            }
+
         # 5. Choose the best extraction
-        
         best_page = max(
             candidates,
             key=lambda page: page["quality_score"]
         )
 
-        # Store candidate scores in final result
         best_page["candidate_scores"] = candidate_scores
+        best_page["comparison_matrix"] = text_comparison
 
         return best_page
-        
