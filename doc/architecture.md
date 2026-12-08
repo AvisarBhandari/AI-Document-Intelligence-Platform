@@ -119,8 +119,18 @@ DevOps & Testing	Docker, Docker Compose, Pytest, Playwright, GitHub Actions	Cont
 
 8. Database Architecture
 
-The persistence layer uses PostgreSQL with the pgvector extension. Storing relational metadata, vector embeddings, and entity-relation graph tables in a single database eliminates cross-database synchronization complexity while maintaining transactional integrity.
-text [ USERS ] 1──N [ RESEARCH_PROJECTS ] 1──N [ PAPERS ] │                    │                    ├── 1──N [ DOCUMENT_PAGES ] │                    │                    │              └── 1──N [ DOCUMENT_CHUNKS (vector) ] │                    │                    ├── 1──N [ PAPER_ANALYSES ] │                    │                    ├── 1──N [ PAPER_ENTITIES ] │                    │                    └── 1──N [ REFERENCES / PAPER_CITATIONS ] │                    │ │                    └── 1──N [ CHAT_SESSIONS ] 1──N [ CHAT_MESSAGES ] 1──N [ MESSAGE_SOURCES ] └── 1──N [ RESEARCH_NOTES ] 
+The persistence layer uses PostgreSQL with the `pgvector` extension. Storing relational metadata, vector embeddings, and entity-relation graph tables in a single database eliminates cross-database synchronization complexity while maintaining transactional integrity.
+
+```text
+[ USERS ] ──1:N──> [ RESEARCH_PROJECTS ] ──1:N──> [ PAPERS ]
+                                                      ├── 1:N ──> [ DOCUMENT_PAGES ]
+                                                      │               └── 1:N ──> [ DOCUMENT_CHUNKS (vector) ]
+                                                      ├── 1:N ──> [ PAPER_ANALYSES ]
+                                                      ├── 1:N ──> [ PAPER_ENTITIES ]
+                                                      └── 1:N ──> [ REFERENCES / PAPER_CITATIONS ]
+```
+
+
 Key Schema Entities:
 • Workspace & Identity: users, research_projects, research_notes, processing_jobs.
 • Document & Provenance Chain: papers (file path, status, domain class) $\rightarrow$ document_pages (page number, extraction method, raw page text) $\rightarrow$ document_chunks (section name, chunk index, text, character offsets, vector embedding). Preserving document_pages guarantees exact page-level citation mapping.
